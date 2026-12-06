@@ -1,7 +1,7 @@
-FROM alpine:3.19.1
+FROM alpine:3.24
 
 
-ENV TENGINE_VERSION 3.1.0
+ENV TENGINE_VERSION=3.2.0
 
 # nginx: https://git.io/vSIyj
 
@@ -64,30 +64,30 @@ RUN     addgroup -S nginx \
                 libc-dev \
                 make \
                 openssl-dev \
-                pcre-dev \
+                pcre2-dev \
                 zlib-dev \
                 linux-headers \
                 curl \
                 libxslt-dev \
                 gd-dev \
                 geoip-dev \
-        && curl -L "https://github.com/alibaba/tengine/archive/$TENGINE_VERSION.tar.gz" -o tengine.tar.gz \
+        && curl -fL "https://github.com/alibaba/tengine/archive/$TENGINE_VERSION.tar.gz" -o tengine.tar.gz \
         && mkdir -p /usr/src \
         && tar -zxC /usr/src -f tengine.tar.gz \
         && rm tengine.tar.gz \
         && cd /usr/src/tengine-$TENGINE_VERSION \
-        && curl -L "https://github.com/openresty/headers-more-nginx-module/archive/v0.37.tar.gz" -o more.tar.gz \
+        && curl -fL "https://github.com/openresty/headers-more-nginx-module/archive/v0.37.tar.gz" -o more.tar.gz \
         && tar -zxC /usr/src/tengine-$TENGINE_VERSION/modules -f more.tar.gz \
 	&& rm  more.tar.gz \
 	&& ls -l /usr/src/tengine-$TENGINE_VERSION/modules \
-	&& ./configure $CONFIG --with-debug \
+        && ./configure $CONFIG --with-debug --with-cc-opt="-Wno-error" \
         && make -j$(getconf _NPROCESSORS_ONLN) \
         && mv objs/nginx objs/nginx-debug \
         && mv objs/ngx_http_xslt_filter_module.so objs/ngx_http_xslt_filter_module-debug.so \
         && mv objs/ngx_http_image_filter_module.so objs/ngx_http_image_filter_module-debug.so \
         && mv objs/ngx_http_geoip_module.so objs/ngx_http_geoip_module-debug.so \
         && mv objs/ngx_stream_geoip_module.so objs/ngx_stream_geoip_module-debug.so \
-        && ./configure $CONFIG \
+        && ./configure $CONFIG --with-cc-opt="-Wno-error" \
         && make -j$(getconf _NPROCESSORS_ONLN) \
         && make install \
         && rm -rf /etc/nginx/html/ \
@@ -103,7 +103,7 @@ RUN     addgroup -S nginx \
         && ln -s ../../usr/lib/nginx/modules /etc/nginx/modules \
         && strip /usr/sbin/nginx* \
         && strip /usr/lib/nginx/modules/*.so \
-        && rm -rf /usr/src/tengine-$NGINX_VERSION \
+        && rm -rf /usr/src/tengine-$TENGINE_VERSION \
         \
         # Bring in gettext so we can get `envsubst`, then throw
         # the rest away. To do this, we need to install `gettext`
@@ -136,6 +136,6 @@ COPY nginx.conf /etc/nginx/nginx.conf
 
 EXPOSE 80 443
 
-STOPSIGNAL SIGTERM
+STOPSIGNAL SIGQUIT
 
 CMD ["nginx", "-g", "daemon off;"]
